@@ -1,0 +1,241 @@
+-- PARAGVAI SCRIPTS: ESP, 3D Aimbot (Mousemoverel) & Custom Speed
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local LocalPlayer = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+
+_G.ESP_Enabled = false
+_G.Aimbot_Enabled = false
+_G.Smoothness = 0.25 -- Плавность наводки (от 0.05 до 1). Меньше = плавнее.
+_G.CustomSpeed = 16 
+
+-- GUI
+local ScreenGui = Instance.new("ScreenGui")
+local Frame = Instance.new("Frame")
+local Title = Instance.new("TextLabel")
+local ESPButton = Instance.new("TextButton")
+local AimbotButton = Instance.new("TextButton")
+local SpeedLabel = Instance.new("TextLabel")
+local SpeedInput = Instance.new("TextBox")
+local ExecutorInfo = Instance.new("TextLabel")
+
+ScreenGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
+ScreenGui.ResetOnSpawn = false
+
+-- Рамка меню (высота увеличена до 310 для вывода информации)
+Frame.Parent = ScreenGui
+Frame.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+Frame.Position = UDim2.new(0.05, 0, 0.3, 0)
+Frame.Size = UDim2.new(0, 180, 0, 310)
+Frame.Active = true
+Frame.Draggable = true
+
+-- Название меню
+Title.Parent = Frame
+Title.BackgroundTransparency = 1
+Title.Position = UDim2.new(0, 0, 0, 0)
+Title.Size = UDim2.new(1, 0, 0, 40)
+Title.Font = Enum.Font.SourceSansBold
+Title.TextColor3 = Color3.fromRGB(255, 255, 255)
+Title.TextSize = 16
+Title.Text = "PARAGVAI SCRIPTS"
+
+-- Кнопка ESP
+ESPButton.Parent = Frame
+ESPButton.BackgroundColor3 = Color3.fromRGB(150, 50, 50)
+ESPButton.Position = UDim2.new(0.1, 0, 0.15, 0)
+ESPButton.Size = UDim2.new(0, 144, 0, 35)
+ESPButton.Font = Enum.Font.SourceSans
+ESPButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+ESPButton.TextSize = 15
+ESPButton.Text = "ESP: ВЫКЛ"
+
+-- Кнопка Аимбота
+AimbotButton.Parent = Frame
+AimbotButton.BackgroundColor3 = Color3.fromRGB(150, 50, 50)
+AimbotButton.Position = UDim2.new(0.1, 0, 0.32, 0)
+AimbotButton.Size = UDim2.new(0, 144, 0, 35)
+AimbotButton.Font = Enum.Font.SourceSans
+AimbotButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+AimbotButton.TextSize = 13
+AimbotButton.Text = "Аимбот (3D): ВЫКЛ\n(Зажмите ПКМ)"
+
+-- Текст скорости
+SpeedLabel.Parent = Frame
+SpeedLabel.BackgroundTransparency = 1
+SpeedLabel.Position = UDim2.new(0.1, 0, 0.49, 0)
+SpeedLabel.Size = UDim2.new(0, 144, 0, 20)
+SpeedLabel.Font = Enum.Font.SourceSans
+SpeedLabel.TextColor3 = Color3.fromRGB(200, 200, 200)
+SpeedLabel.TextSize = 14
+SpeedLabel.Text = "Скорость ходьбы:"
+
+-- Поле ввода скорости
+SpeedInput.Parent = Frame
+SpeedInput.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+SpeedInput.Position = UDim2.new(0.1, 0, 0.58, 0)
+SpeedInput.Size = UDim2.new(0, 144, 0, 35)
+SpeedInput.Font = Enum.Font.SourceSans
+SpeedInput.TextColor3 = Color3.fromRGB(255, 255, 255)
+SpeedInput.PlaceholderText = "Стандарт: 16"
+SpeedInput.Text = "16"
+SpeedInput.TextSize = 15
+SpeedInput.ClearTextOnFocus = false
+
+-- Поле информации об экзекьюторе
+ExecutorInfo.Parent = Frame
+ExecutorInfo.BackgroundTransparency = 1
+ExecutorInfo.Position = UDim2.new(0.1, 0, 0.77, 0)
+ExecutorInfo.Size = UDim2.new(0, 144, 0, 45)
+ExecutorInfo.Font = Enum.Font.SourceSans
+ExecutorInfo.TextSize = 11
+ExecutorInfo.TextWrapped = true
+
+-- Проверяем поддержку симуляции мыши вашим экзекьютором
+local mouseMoveSupported = (mousemoverel ~= nil) or (Input and Input.MouseMove ~= nil)
+if mouseMoveSupported then
+    ExecutorInfo.TextColor3 = Color3.fromRGB(100, 255, 100)
+    ExecutorInfo.Text = "Статус: Обход камеры включен (mousemoverel)"
+else
+    ExecutorInfo.TextColor3 = Color3.fromRGB(255, 150, 50)
+    ExecutorInfo.Text = "Статус: Режим CFrame (возможен конфликт с прицелом игры)"
+end
+
+-- Применение новой скорости
+SpeedInput.FocusLost:Connect(function()
+    local val = tonumber(SpeedInput.Text)
+    if val and val >= 0 then
+        _G.CustomSpeed = val
+    else
+        SpeedInput.Text = tostring(_G.CustomSpeed)
+    end
+end)
+
+-- Постоянное поддержание скорости
+task.spawn(function()
+    while true do
+        task.wait(0.1)
+        local char = LocalPlayer.Character
+        if char then
+            local humanoid = char:FindFirstChildOfClass("Humanoid")
+            if humanoid and humanoid.WalkSpeed ~= _G.CustomSpeed then
+                humanoid.WalkSpeed = _G.CustomSpeed
+            end
+        end
+    end
+end)
+
+-- ESP
+local function applyESP(player)
+    if player == LocalPlayer then return end
+    local function charAdded(character)
+        task.wait(0.5)
+        if not character:FindFirstChildOfClass("Highlight") then
+            local highlight = Instance.new("Highlight")
+            highlight.Parent = character
+            highlight.FillColor = Color3.fromRGB(255, 50, 50)
+            highlight.OutlineColor = Color3.fromRGB(255, 255, 255)
+            highlight.FillTransparency = 0.5
+            highlight.OutlineTransparency = 0
+            highlight.Enabled = _G.ESP_Enabled
+        end
+    end
+    if player.Character then charAdded(player.Character) end
+    player.CharacterAdded:Connect(charAdded)
+end
+
+for _, p in ipairs(Players:GetPlayers()) do applyESP(p) end
+Players.PlayerAdded:Connect(applyESP)
+
+ESPButton.MouseButton1Click:Connect(function()
+    _G.ESP_Enabled = not _G.ESP_Enabled
+    ESPButton.Text = _G.ESP_Enabled and "ESP: ВКЛ" or "ESP: ВЫКЛ"
+    ESPButton.BackgroundColor3 = _G.ESP_Enabled and Color3.fromRGB(50, 150, 50) or Color3.fromRGB(150, 50, 50)
+    
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p.Character then
+            local hl = p.Character:FindFirstChildOfClass("Highlight")
+            if hl then hl.Enabled = _G.ESP_Enabled end
+        end
+    end
+end)
+
+-- Поиск физически самого близкого живого игрока, который находится на экране
+local function getClosestVisiblePlayer3D()
+    local closestTarget = nil
+    local shortestDistance = math.huge
+    local localChar = LocalPlayer.Character
+    local localPart = localChar and (localChar:FindFirstChild("HumanoidRootPart") or localChar:FindFirstChild("Head"))
+
+    if not localPart then return nil end
+
+    for _, player in ipairs(Players:GetPlayers()) do
+        if player ~= LocalPlayer and player.Character and player.Character:FindFirstChild("Head") then
+            local humanoid = player.Character:FindFirstChildOfClass("Humanoid")
+            if humanoid and humanoid.Health > 0 then
+                local targetPart = player.Character.Head
+                
+                -- Проверяем, виден ли игрок на вашем экране
+                local screenPos, onScreen = Camera:WorldToViewportPoint(targetPart.Position)
+                if onScreen then
+                    -- Рассчитываем 3D дистанцию между вами
+                    local distance = (targetPart.Position - localPart.Position).Magnitude
+                    if distance < shortestDistance then
+                        shortestDistance = distance
+                        closestTarget = targetPart
+                    end
+                end
+            end
+        end
+    end
+    return closestTarget
+end
+
+-- Функция движения мыши
+local function moveMouseRel(dx, dy)
+    if mousemoverel then
+        mousemoverel(dx, dy)
+    elseif Input and Input.MouseMove then
+        Input.MouseMove(dx, dy)
+    end
+end
+
+-- Обработчик наведения аимбота
+local aimbotConnection = nil
+local function updateAimbotLoop()
+    if _G.Aimbot_Enabled and UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2) then
+        local target = getClosestVisiblePlayer3D()
+        if target then
+            if mouseMoveSupported then
+                -- Способ 1: Плавное физическое смещение курсора (для первого лица и Shift Lock)
+                local screenPos, _ = Camera:WorldToViewportPoint(target.Position)
+                local mousePos = UserInputService:GetMouseLocation()
+                
+                local deltaX = (screenPos.X - mousePos.X) * _G.Smoothness
+                local deltaY = (screenPos.Y - mousePos.Y) * _G.Smoothness
+                
+                moveMouseRel(deltaX, deltaY)
+            else
+                -- Способ 2 (Откат): Прямой поворот CFrame (если экзекьютор не поддерживает эмуляцию мыши)
+                local targetCFrame = CFrame.new(Camera.CFrame.Position, target.Position)
+                Camera.CFrame = Camera.CFrame:Lerp(targetCFrame, _G.Smoothness)
+            end
+        end
+    end
+end
+
+AimbotButton.MouseButton1Click:Connect(function()
+    _G.Aimbot_Enabled = not _G.Aimbot_Enabled
+    AimbotButton.Text = _G.Aimbot_Enabled and "Аимбот (3D): ВКЛ\n(Зажмите ПКМ)" or "Аимбот (3D): ВЫКЛ\n(Зажмите ПКМ)"
+    AimbotButton.BackgroundColor3 = _G.Aimbot_Enabled and Color3.fromRGB(50, 150, 50) or Color3.fromRGB(150, 50, 50)
+
+    if _G.Aimbot_Enabled then
+        aimbotConnection = RunService.RenderStepped:Connect(updateAimbotLoop)
+    else
+        if aimbotConnection then
+            aimbotConnection:Disconnect()
+            aimbotConnection = nil
+        end
+    end
+end)
